@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kirox.app.ui.v3.KxScreenCtx
+import kotlinx.coroutines.launch
 import com.kirox.app.ui.v3.screens.settings.StoreErrorToasts
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -49,7 +50,7 @@ private data class COpt(val icon: ImageVector, val label: String, val sub: Strin
 private val COpts = listOf(
     COpt(Icons.Outlined.Draw, "Подписывать посты", "Под постом будет имя админа"),
     COpt(Icons.Outlined.Security, "Запретить копирование", "Нельзя пересылать, сохранять и делать скриншоты"),
-    COpt(Icons.Outlined.Forum, "Комментарии", "Обсуждение в группе «Android Weekly · чат»"),
+    COpt(Icons.Outlined.Forum, "Комментарии", "Обсуждение постов в привязанной группе"),
     COpt(Icons.Outlined.AddReaction, "Реакции", "Подписчики могут ставить реакции"),
     COpt(Icons.Outlined.NotificationsPaused, "Тихие публикации", "Новые посты приходят без звука"),
 )
@@ -62,6 +63,22 @@ fun ChannelSettingsScreen(ctx: KxScreenCtx) {
     val info = gxLoad(chatId) { chatId?.let { store.groupInfo(it) } }
     val links = gxLoad(chatId) { chatId?.let { store.inviteLinks(it) } }
     val clipboard = LocalClipboardManager.current
+    // Real channel: its Telegram photo (header avatar) and colour; a new photo from the system picker.
+    val head = chatId?.let { store.header(it) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var uploading by remember { mutableStateOf(false) }
+    val photoPick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { u ->
+        val id = chatId ?: return@rememberLauncherForActivityResult
+        if (u == null) return@rememberLauncherForActivityResult
+        uploading = true
+        scope.launch {
+            val path = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.kirox.app.ui.v3.screens.more.c3CopyUri(context, u, "chatphoto") }
+            val err = if (path == null) "Не удалось прочитать фото" else store.setChatPhoto(id, path)
+            uploading = false
+            ctx.toast(err ?: "Фото канала обновлено")
+        }
+    }
     StoreErrorToasts(ctx)
     var title by rememberSaveable { mutableStateOf(chatId?.let { ctx.store.header(it).title } ?: "Android Weekly") }
     var desc by rememberSaveable { mutableStateOf("Новости Android-разработки каждую неделю: Compose, Kotlin, инструменты.") }
@@ -93,11 +110,19 @@ fun ChannelSettingsScreen(ctx: KxScreenCtx) {
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(Modifier.size(76.dp).kxClick("Сменить фото канала") { tip.say("Откроется выбор фото", Icons.Rounded.PhotoCamera) }) {
-                        Box(Modifier.fillMaxSize().clip(CircleShape).cssLinear(135f, Kx.accentMid, Color(0xFF2F6E9E)), contentAlignment = Alignment.Center) {
+                    val canPhoto = head == null || info?.canChangeInfo != false
+                    Box(Modifier.size(76.dp).kxClick("Сменить фото канала", enabled = canPhoto && !uploading) {
+                        if (head == null) tip.say("Откроется выбор фото", Icons.Rounded.PhotoCamera)
+                        else runCatching { photoPick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    }) {
+                        if (head != null) KxAvatar(title.ifBlank { head.title }, head.chatId, size = 76.dp, colorIndex = head.colorIndex, photo = head.avatar)
+                        else Box(Modifier.fillMaxSize().clip(CircleShape).cssLinear(135f, Kx.accentMid, Color(0xFF2F6E9E)), contentAlignment = Alignment.Center) {
                             Icon(Icons.Rounded.Campaign, null, Modifier.size(36.dp), tint = Kx.onAccent)
                         }
-                        Box(Modifier.align(Alignment.BottomEnd).offset(2.dp, 2.dp).size(28.dp).clip(CircleShape).background(Kx.bg).padding(2.dp).clip(CircleShape).background(Color(0xFF1A201D)),
+                        if (uploading) Box(Modifier.fillMaxSize().clip(CircleShape).background(Color.Black.copy(alpha = .45f)), contentAlignment = Alignment.Center) {
+                            androidx.compose.material3.CircularProgressIndicator(Modifier.size(28.dp), color = Kx.accent, strokeWidth = 3.dp)
+                        }
+                        if (canPhoto) Box(Modifier.align(Alignment.BottomEnd).offset(2.dp, 2.dp).size(28.dp).clip(CircleShape).background(Kx.bg).padding(2.dp).clip(CircleShape).background(Color(0xFF1A201D)),
                             contentAlignment = Alignment.Center) { Icon(Icons.Outlined.PhotoCamera, null, Modifier.size(16.dp), tint = Kx.text) }
                     }
                     Column(Modifier.weight(1f)) {
@@ -158,19 +183,26 @@ fun ChannelSettingsScreen(ctx: KxScreenCtx) {
                 }
                 CsLabel("Так увидят подписчики")
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF111614)).border(1.dp, Kx.w(.08f), RoundedCornerShape(20.dp)).padding(12.dp)) {
-                    Text(title, style = KxType.style(13.sp, FontWeight.ExtraBold, Kx.accent))
-                    Text("Вышел Kotlin 2.3 — разбираем, что поменялось 🚀", style = KxType.style(14.sp, lineHeight = 19.6.sp), modifier = Modifier.padding(top = 4.dp))
+                    // Real channel: its photo and name over a neutral sample post, no invented counters.
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (head != null) KxAvatar(title.ifBlank { head.title }, head.chatId, size = 28.dp, colorIndex = head.colorIndex, photo = head.avatar)
+                        Text(title, style = KxType.style(13.sp, FontWeight.ExtraBold, Kx.accent), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(if (head == null) "Вышел Kotlin 2.3 — разбираем, что поменялось 🚀" else "Так будет выглядеть ваш пост в ленте подписчиков ✨",
+                        style = KxType.style(14.sp, lineHeight = 19.6.sp), modifier = Modifier.padding(top = 6.dp))
+                    val now = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()) }
                     Row(Modifier.padding(top = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (sign) Text("Мария", style = KxType.style(11.sp, color = Kx.text3).copy(fontStyle = FontStyle.Italic))
+                        if (sign) Text(if (head == null) "Мария" else store.me.name, style = KxType.style(11.sp, color = Kx.text3).copy(fontStyle = FontStyle.Italic),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Spacer(Modifier.weight(1f))
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             Icon(Icons.Outlined.Visibility, null, Modifier.size(14.dp), tint = Kx.text4)
-                            Text("12,4K", style = KxType.style(11.sp, color = Kx.text4))
+                            if (head == null) Text("12,4K", style = KxType.style(11.sp, color = Kx.text4))
                         }
-                        Text("09:30", style = KxType.style(11.sp, color = Kx.text4))
+                        Text(if (head == null) "09:30" else now, style = KxType.style(11.sp, color = Kx.text4))
                     }
                     Row(Modifier.padding(top = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (react) { CsReact("🔥", "214"); CsReact("👍", "96") }
+                        if (react) { if (head == null) { CsReact("🔥", "214"); CsReact("👍", "96") } else { CsReact("🔥", ""); CsReact("👍", "") } }
                         Spacer(Modifier.weight(1f))
                         if (!protect) Box(Modifier.size(26.dp).clip(CircleShape).background(Kx.w(.06f)), contentAlignment = Alignment.Center) {
                             Icon(Icons.AutoMirrored.Outlined.Forward, null, Modifier.size(15.dp), tint = Kx.text)
@@ -183,7 +215,7 @@ fun ChannelSettingsScreen(ctx: KxScreenCtx) {
                     if (comments) Row(Modifier.padding(top = 8.dp).fillMaxWidth().hairline(top = true).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Outlined.Forum, null, Modifier.size(18.dp), tint = Kx.accent)
-                        Text("48 комментариев", style = KxType.style(13.sp, FontWeight.Bold, Kx.accent), modifier = Modifier.weight(1f))
+                        Text(if (head == null) "48 комментариев" else "Комментарии", style = KxType.style(13.sp, FontWeight.Bold, Kx.accent), modifier = Modifier.weight(1f))
                         Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp), tint = Kx.text4)
                     }
                 }
@@ -228,6 +260,6 @@ private fun CsLabel(text: String) =
 @Composable
 private fun CsReact(e: String, n: String) {
     Box(Modifier.height(26.dp).clip(RoundedCornerShape(13.dp)).background(Kx.w(.06f)).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-        Text(buildAnnotatedString { append("$e "); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(n) } }, style = KxType.style(12.sp))
+        Text(buildAnnotatedString { append(if (n.isEmpty()) e else "$e "); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(n) } }, style = KxType.style(12.sp))
     }
 }

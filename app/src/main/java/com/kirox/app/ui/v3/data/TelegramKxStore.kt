@@ -1303,6 +1303,7 @@ class TelegramKxStore(
     }
     override fun setChatTitle(chatId: Long, title: String) = act { services.admin.setTitle(chatId, title.trim()) }
     override fun setChatDescription(chatId: Long, text: String) = act { services.admin.setDescription(chatId, text.trim()) }
+    override suspend fun setChatPhoto(chatId: Long, path: String): String? = attempt { services.admin.setPhoto(chatId, path) }
     override fun setSlowMode(chatId: Long, seconds: Int) = act { services.adminExtras.setSlowMode(chatId, seconds) }
     override fun setJoinByRequest(chatId: Long, on: Boolean) = act {
         val sg = services.adminExtras.settings(chatId)?.supergroupId ?: run { error = "Доступно только в супергруппах"; return@act }

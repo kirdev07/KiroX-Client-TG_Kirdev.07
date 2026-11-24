@@ -263,6 +263,8 @@ interface KxStore {
     suspend fun groupInfo(chatId: Long): KxGroupInfo? = null
     fun setChatTitle(chatId: Long, title: String) {}
     fun setChatDescription(chatId: Long, text: String) {}
+    /** New photo of a group or channel from a local file; null when Telegram accepted it, else the error text. */
+    suspend fun setChatPhoto(chatId: Long, path: String): String? = "Недоступно в демо"
     /** 0 turns slow mode off. */
     fun setSlowMode(chatId: Long, seconds: Int) {}
     fun setJoinByRequest(chatId: Long, on: Boolean) {}
