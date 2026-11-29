@@ -95,7 +95,7 @@ fun ChannelSettingsScreen(ctx: KxScreenCtx) {
     LaunchedEffect(info) {
         val i = info ?: return@LaunchedEffect
         title = i.title; desc = i.description; pub = i.isPublic
-        opts = opts.toMutableList().also { it[1] = i.protectedContent; it[3] = i.reactions == null || i.reactions.isNotEmpty() }
+        opts = opts.toMutableList().also { it[0] = i.signMessages; it[1] = i.protectedContent; it[2] = i.linkedChatId != 0L; it[3] = i.reactions == null || i.reactions.isNotEmpty() }
         saved = listOf(title, desc, pub, opts)
     }
     val pubLink = if (chatId == null) "t.me/android_weekly_ru" else info?.username?.takeIf { it.isNotBlank() }?.let { "t.me/$it" } ?: ""
@@ -166,9 +166,23 @@ fun ChannelSettingsScreen(ctx: KxScreenCtx) {
                             contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp), tint = Kx.text) }
                     }
                 }
+                // Owner/admin: how many subscribers, and the list (Members screen titles itself «Подписчики» for a channel).
+                if (head != null) {
+                    CsLabel("Подписчики")
+                    Row(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(18.dp)).background(Kx.w(.04f)).border(1.dp, Kx.w(.08f), RoundedCornerShape(18.dp))
+                        .kxClick("Подписчики канала") { ctx.open("Members:${head.chatId}") }.padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Outlined.Groups, null, Modifier.size(24.dp), tint = Kx.accent)
+                        Text(if (head.members > 0) com.kirox.app.ui.v3.data.KxFormat.subscribers(head.members) else "Подписчики",
+                            style = KxType.style(15.sp, FontWeight.SemiBold), modifier = Modifier.weight(1f))
+                        Text("Список", style = KxType.style(13.sp, color = Kx.text4))
+                        Icon(Icons.Outlined.ChevronRight, null, Modifier.size(20.dp), tint = Kx.text4)
+                    }
+                }
                 CsLabel("Публикации")
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Kx.w(.04f)).border(1.dp, Kx.w(.08f), RoundedCornerShape(22.dp))) {
-                    COpts.forEachIndexed { i, o ->
+                    // «Тихие публикации» is not a channel setting in Telegram (each post is sent silently on its own): demo only.
+                    COpts.forEachIndexed { i, o -> if (i == 4 && chatId != null) return@forEachIndexed
                         val v = opts[i]
                         Row(Modifier.fillMaxWidth().hairline(Kx.w(.05f)).kxClick(o.label, Role.Switch) { opts = opts.toMutableList().also { it[i] = !v } }
                             .padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -181,44 +195,7 @@ fun ChannelSettingsScreen(ctx: KxScreenCtx) {
                         }
                     }
                 }
-                CsLabel("Так увидят подписчики")
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF111614)).border(1.dp, Kx.w(.08f), RoundedCornerShape(20.dp)).padding(12.dp)) {
-                    // Real channel: its photo and name over a neutral sample post, no invented counters.
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (head != null) KxAvatar(title.ifBlank { head.title }, head.chatId, size = 28.dp, colorIndex = head.colorIndex, photo = head.avatar)
-                        Text(title, style = KxType.style(13.sp, FontWeight.ExtraBold, Kx.accent), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text(if (head == null) "Вышел Kotlin 2.3 — разбираем, что поменялось 🚀" else "Так будет выглядеть ваш пост в ленте подписчиков ✨",
-                        style = KxType.style(14.sp, lineHeight = 19.6.sp), modifier = Modifier.padding(top = 6.dp))
-                    val now = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()) }
-                    Row(Modifier.padding(top = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (sign) Text(if (head == null) "Мария" else store.me.name, style = KxType.style(11.sp, color = Kx.text3).copy(fontStyle = FontStyle.Italic),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        Spacer(Modifier.weight(1f))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Icon(Icons.Outlined.Visibility, null, Modifier.size(14.dp), tint = Kx.text4)
-                            if (head == null) Text("12,4K", style = KxType.style(11.sp, color = Kx.text4))
-                        }
-                        Text(if (head == null) "09:30" else now, style = KxType.style(11.sp, color = Kx.text4))
-                    }
-                    Row(Modifier.padding(top = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (react) { if (head == null) { CsReact("🔥", "214"); CsReact("👍", "96") } else { CsReact("🔥", ""); CsReact("👍", "") } }
-                        Spacer(Modifier.weight(1f))
-                        if (!protect) Box(Modifier.size(26.dp).clip(CircleShape).background(Kx.w(.06f)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.AutoMirrored.Outlined.Forward, null, Modifier.size(15.dp), tint = Kx.text)
-                        } else Row(Modifier.height(26.dp).clip(RoundedCornerShape(13.dp)).background(Color(0x1FE8B04A)).padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(Icons.Outlined.Lock, null, Modifier.size(14.dp), tint = Kx.warning)
-                            Text("Защищено", style = KxType.style(11.sp, FontWeight.Bold, Kx.warning))
-                        }
-                    }
-                    if (comments) Row(Modifier.padding(top = 8.dp).fillMaxWidth().hairline(top = true).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Outlined.Forum, null, Modifier.size(18.dp), tint = Kx.accent)
-                        Text(if (head == null) "48 комментариев" else "Комментарии", style = KxType.style(13.sp, FontWeight.Bold, Kx.accent), modifier = Modifier.weight(1f))
-                        Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp), tint = Kx.text4)
-                    }
-                }
+                // «Так увидят подписчики» preview removed at the owner's request (2026-11-29).
                 Row(Modifier.padding(top = 16.dp).fillMaxWidth().height(50.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x14E5534B)).border(1.dp, Color(0x38E5534B), RoundedCornerShape(18.dp))
                     .kxClick { askDelete = true }, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Delete, null, Modifier.size(24.dp), tint = Kx.danger)
@@ -240,6 +217,11 @@ fun ChannelSettingsScreen(ctx: KxScreenCtx) {
                     if (protect != i?.protectedContent) store.setProtectedContent(chatId, protect)
                     val wasOn = i == null || i.reactions == null || i.reactions.isNotEmpty()
                     if (react != wasOn) store.setAllowedReactions(chatId, if (react) null else emptyList())
+                    if (i != null && sign != i.signMessages) store.setSignMessages(chatId, sign)
+                    if (i != null && comments != (i.linkedChatId != 0L)) scope.launch {
+                        val err = store.setChannelComments(chatId, comments, "${title.trim()} · чат")
+                        ctx.toast(err ?: if (comments) "Комментарии включены — создана группа «${title.trim()} · чат»" else "Комментарии выключены")
+                    }
                 }
                 tip.say("Настройки канала сохранены", Icons.Rounded.Done)
             }

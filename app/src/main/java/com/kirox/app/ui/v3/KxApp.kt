@@ -210,6 +210,8 @@ fun KxApp(store: KxStore, modifier: Modifier = Modifier, reducedMotion: Boolean 
                     onProfile = { when (store.header(route.chatId).kind) {
                         com.kirox.app.ui.v3.model.KxChatKind.Private, com.kirox.app.ui.v3.model.KxChatKind.Bot, com.kirox.app.ui.v3.model.KxChatKind.Secret -> nav.push(KxRoute.Profile(route.chatId))
                         com.kirox.app.ui.v3.model.KxChatKind.Channel -> nav.push(KxRoute.Screen("Channel:${route.chatId}"))
+                        // Saved Messages is not a group: its «profile» is the media, files and links kept there.
+                        com.kirox.app.ui.v3.model.KxChatKind.Saved -> nav.push(KxRoute.Screen("SharedMedia:${route.chatId}"))
                         else -> nav.push(KxRoute.Screen("Group:${route.chatId}"))
                     } },
                     onOpen = { nav.push(KxRoute.Screen(it)) }, onOpenChat = { store.openChat(it); nav.push(KxRoute.Chat(it)) })

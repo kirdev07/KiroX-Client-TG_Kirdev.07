@@ -116,15 +116,7 @@ internal fun AppIconReal(ctx: KxScreenCtx) {
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
-                Row(Modifier.padding(top = 14.dp).fillMaxWidth().heightIn(min = 62.dp).clip(RoundedCornerShape(20.dp)).background(Kx.w(.04f)).kxClick("Своя иконка") { ctx.open("CustomIcon") }
-                    .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TIconTile(Icons.Outlined.AddPhotoAlternate)
-                    Column(Modifier.weight(1f)) {
-                        Text("Своя иконка", style = KxType.style(15.sp, FontWeight.Bold))
-                        Text("Цвет или фото — ярлык kiroX на рабочем столе", style = KxType.style(12.sp, color = Kx.text3))
-                    }
-                    Icon(Icons.Rounded.ChevronRight, null, Modifier.size(20.dp), tint = Kx.text4)
-                }
+                // «Своя иконка» entry removed at the owner's request (2026-11-29); CustomIconScreen code is kept.
                 Row(Modifier.padding(top = 10.dp, bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Kx.w(.04f)).padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Outlined.Info, null, Modifier.size(18.dp), tint = Kx.text3)
                     Text("Значок на рабочем столе обновится через пару секунд. Если он пропадёт, найдите kiroX в списке приложений — лаунчер его перерисует.",

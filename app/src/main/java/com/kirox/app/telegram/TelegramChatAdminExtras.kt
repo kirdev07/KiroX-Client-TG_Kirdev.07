@@ -12,7 +12,10 @@ data class GroupSettings(
     val stickerSetId: Long,
     val canSetStickerSet: Boolean,
     /** null: every reaction allowed; empty: none; otherwise only these emoji. */
-    val reactions: List<String>?
+    val reactions: List<String>?,
+    /** Channel: discussion group id (0 = no comments) and whether posts carry the admin's name. */
+    val linkedChatId: Long = 0,
+    val signMessages: Boolean = false,
 )
 
 /** One line of «Недавние действия». */
@@ -38,9 +41,20 @@ class TelegramChatAdminExtras(private val client: TelegramClient) {
         }
         GroupSettings(
             type.supergroupId, type.isChannel, group.usernames?.activeUsernames?.isNotEmpty() == true,
-            full.slowModeDelay, group.joinByRequest, full.stickerSetId, full.canSetStickerSet, reactions
+            full.slowModeDelay, group.joinByRequest, full.stickerSetId, full.canSetStickerSet, reactions,
+            linkedChatId = if (group.hasLinkedChat) full.linkedChatId else 0L, signMessages = group.signMessages,
         )
     }.getOrNull()
+
+    /** Comments under channel posts: links [groupId] as the discussion group; 0 unlinks it. */
+    suspend fun setDiscussionGroup(channelId: Long, groupId: Long) { client.query(TdApi.SetChatDiscussionGroup(channelId, groupId)) }
+
+    /** A new supergroup for a channel's comments; returns its chat id. */
+    suspend fun createDiscussionGroup(title: String): Long =
+        client.query(TdApi.CreateNewSupergroupChat(title, false, false, "", null, 0, false)).id
+
+    /** The admin's name under channel posts. */
+    suspend fun setSignMessages(supergroupId: Long, on: Boolean) { client.query(TdApi.ToggleSupergroupSignMessages(supergroupId, on, false)) }
 
     /** Seconds between two messages of one member; 0 turns slow mode off. */
     suspend fun setSlowMode(chatId: Long, seconds: Int) { client.query(TdApi.SetChatSlowModeDelay(chatId, seconds)) }

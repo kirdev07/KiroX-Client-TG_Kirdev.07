@@ -33,3 +33,6 @@ secrets.properties
 
 # Firebase config for push (contains project keys)
 app/google-services.json
+
+# Kotlin compiler caches
+.kotlin/

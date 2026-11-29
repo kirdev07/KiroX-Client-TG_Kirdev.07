@@ -14,3 +14,10 @@ holders and licenses remain unchanged. In particular:
 
 See THIRD_PARTY_NOTICES.md and the corresponding full license texts.
 This NOTICE does not claim ownership of third-party code, fonts or trademarks.
+
+Forks are welcome under the Apache License, Version 2.0. Redistributions and
+derivative works must keep this NOTICE and the copyright notices, mark changed
+files, and state that they are based on kiroX by KirDev Studio (kirdev07).
+Presenting kiroX or its code as your own original work is not permitted.
+The name "kiroX" and its logo are not licensed (Apache License 2.0, section 6);
+a fork must use its own name and icon.

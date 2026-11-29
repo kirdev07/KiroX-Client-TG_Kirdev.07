@@ -109,6 +109,8 @@ private val LocalOpenBoard = androidx.compose.runtime.staticCompositionLocalOf<(
 /** wave5: a tap on a document bubble downloads it, then opens it through «Проверка файлов» (KxFileOpener). */
 private val LocalOpenFile = androidx.compose.runtime.staticCompositionLocalOf<((KxMessage) -> Unit)?> { null }
 /** wave5: a tap on a reply quote jumps to the original message (set by ChatScreen). */
+/** Opens the comments thread of a channel post (message id) in the open chat. */
+private val LocalOpenComments = androidx.compose.runtime.staticCompositionLocalOf<((Long) -> Unit)?> { null }
 private val LocalJumpTo = androidx.compose.runtime.staticCompositionLocalOf<((Long) -> Unit)?> { null }
 /** wave5 (fixer-media): store + chat of the open conversation for the media bubbles (voice, round video, GIF, music, file progress). */
 private class BubbleMedia(val store: KxStore, val chatId: Long)
@@ -343,7 +345,8 @@ private fun ChatScreenBody(store: KxStore, chatId: Long, header: KxChatHeader, o
         retry = { msg -> store.retrySend(chatId, msg.id) },
     ) }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalLinkTap provides onLinkTap, LocalMsgActions provides msgActions, LocalOpenFile provides openFile, LocalJumpTo provides jumpTo) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalLinkTap provides onLinkTap, LocalMsgActions provides msgActions, LocalOpenFile provides openFile, LocalJumpTo provides jumpTo,
+        LocalOpenComments provides { id: Long -> onOpen("Comments:$chatId:$id") }) {
     Box(Modifier.fillMaxSize().background(Kx.bg)) {
         // Two soft glows: radial-gradient(70% 40% at 100% 20%, .16) + (60% 35% at 0% 75%, .10).
         if (look.wallpaper == 2) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0F2A1D), Kx.bg, Color(0xFF0B1A13)))))
@@ -964,6 +967,18 @@ fun MessageBubble(m: KxMessage, isGroup: Boolean, onLongPress: () -> Unit, onRea
         if (m.reactions.isNotEmpty()) Row(Modifier.padding(top = 1.dp, bottom = 2.dp, start = 6.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             m.reactions.forEach { r ->
                 ReactionPill(r, onReact)
+            }
+        }
+        // Channel post with a discussion group: the comments thread, as in Telegram.
+        if (m.commentsOpen) {
+            val openComments = LocalOpenComments.current
+            Row(Modifier.padding(top = 2.dp, bottom = 2.dp).widthIn(min = 200.dp, max = 312.dp).height(40.dp).clip(RoundedCornerShape(14.dp)).background(Kx.w(.06f))
+                .kxClick("Комментарии") { openComments?.invoke(m.id) }.padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.Forum, null, Modifier.size(18.dp), tint = Kx.accent)
+                Text(if (m.comments > 0) "${m.comments} " + com.kirox.app.ui.v3.data.KxFormat.plural(m.comments, "комментарий", "комментария", "комментариев") else "Оставить комментарий",
+                    style = KxType.style(13.sp, FontWeight.Bold, Kx.accent), modifier = Modifier.weight(1f))
+                Icon(Icons.Rounded.ChevronRight, null, Modifier.size(18.dp), tint = Kx.text4)
             }
         }
     }

@@ -119,7 +119,7 @@ fun MembersScreen(ctx: KxScreenCtx) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 KxIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Назад", tint = Kx.text, iconSize = 24.dp, onClick = ctx.back)
                 Column(Modifier.weight(1f)) {
-                    Text("Участники", style = KxType.style(20.sp, FontWeight.ExtraBold))
+                    Text(if (chatId != null && store.header(chatId).kind == com.kirox.app.ui.v3.model.KxChatKind.Channel) "Подписчики" else "Участники", style = KxType.style(20.sp, FontWeight.ExtraBold))
                     Text(if (chatId == null) "Kotlin-клуб · 1 284 · 96 в сети" else store.header(chatId).let { h -> h.title + " · " + h.status }, style = KxType.style(12.sp, color = Kx.text3))
                 }
                 KxIconButton(Icons.Outlined.PersonAdd, "Добавить участников", tint = Kx.accent, iconSize = 24.dp, modifier = Modifier.clip(CircleShape).background(Color(0x248FD3AC))) {

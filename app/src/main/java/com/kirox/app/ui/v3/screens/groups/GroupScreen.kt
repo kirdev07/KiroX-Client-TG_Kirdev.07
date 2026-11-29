@@ -78,7 +78,7 @@ fun GroupScreen(ctx: KxScreenCtx) {
     val links = gxLoad(chatId) { chatId?.let { store.inviteLinks(it) } }
     val boost = gxLoad(chatId) { chatId?.let { store.boostStatus(it) } }
     val title = header?.title ?: "Команда kiroX"
-    val members = info?.members?.takeIf { it > 0 } ?: header?.members?.takeIf { it > 0 } ?: 128
+    val members = info?.members?.takeIf { it > 0 } ?: header?.members?.takeIf { it > 0 } ?: if (chatId == null) 128 else 0
     val online = if (header == null) "14 в сети" else header.status.split(',').map { it.trim() }.firstOrNull { "в сети" in it } ?: ""
     val about = if (chatId == null) "Обсуждаем сборки kiroX, баги и идеи. Пишите вежливо 🙌" else info?.description.orEmpty()
     val link = if (chatId == null) "t.me/kirox_team" else info?.username?.takeIf { it.isNotBlank() }?.let { "t.me/$it" } ?: links?.firstOrNull { it.primary }?.link?.removePrefix("https://")
@@ -115,10 +115,11 @@ fun GroupScreen(ctx: KxScreenCtx) {
                 Box(Modifier.gxPopIn(500).size(100.dp).shadow(28.dp, RoundedCornerShape(34.dp), ambientColor = Color.Black, spotColor = Color.Black)
                     .clip(RoundedCornerShape(34.dp)).cssLinear(140f, Color(0xFF2E8A80), Color(0xFF133A36)), contentAlignment = Alignment.Center) {
                     Text(title.take(1).uppercase(), style = KxType.style(40.sp, FontWeight.ExtraBold, Color(0xFFD0F5F1)))
+                    header?.avatar?.let { KxImage(it, Modifier.matchParentSize(), maxPx = 300) } // the group's real Telegram photo
                 }
                 Text(title, style = KxType.style(22.sp, FontWeight.ExtraBold), modifier = Modifier.padding(top = 12.dp))
                 Row {
-                    Text("Группа · $members ${gxPlural(members, "участник", "участника", "участников")} · ", style = KxType.style(13.sp, color = Kx.text3))
+                    Text("Группа" + (if (members > 0) " · $members ${gxPlural(members, "участник", "участника", "участников")}" else "") + (if (online.isNotEmpty()) " · " else ""), style = KxType.style(13.sp, color = Kx.text3))
                     Text(online, style = KxType.style(13.sp, color = Kx.accent))
                 }
             }

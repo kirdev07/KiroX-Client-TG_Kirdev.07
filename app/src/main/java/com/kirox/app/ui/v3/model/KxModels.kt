@@ -127,6 +127,8 @@ data class KxMessage(
     val views: String = "",
     val signature: String = "",
     val comments: Int = 0,
+    /** Channel post with a discussion group: «Комментарии» under the bubble opens its thread. */
+    val commentsOpen: Boolean = false,
     val buttons: List<List<String>> = emptyList(),
     // What the menu may offer (filled from GetMessageProperties by the TDLib store)
     val canEdit: Boolean = out,
@@ -284,6 +286,8 @@ data class KxGroupInfo(
     val isPublic: Boolean = false, val slowModeSeconds: Int = 0, val joinByRequest: Boolean = false, val reactions: List<String>? = null,
     val stickerSetId: Long = 0, val protectedContent: Boolean = false, val members: Int = 0,
     val owner: Boolean = false, val canChangeInfo: Boolean = false, val canRestrict: Boolean = false, val canPromote: Boolean = false, val canInvite: Boolean = false,
+    /** Channel: discussion group (0 = no comments) and signed posts. */
+    val linkedChatId: Long = 0, val signMessages: Boolean = false,
 )
 
 /** [role]: «Создатель», «Администратор», «Только чтение», «Заблокирован» or empty for a member. */

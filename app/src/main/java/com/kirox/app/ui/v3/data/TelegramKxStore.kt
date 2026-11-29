@@ -244,7 +244,18 @@ class TelegramKxStore(
 
     override fun chatsIn(folderId: Int): List<KxChat> = if (folderId == 0) chats else folderChats[folderId].orEmpty().visible()
 
-    override fun messages(chatId: Long): List<KxMessage> = if (history.chatId == chatId) historyMessages else emptyList()
+    override fun messages(chatId: Long): List<KxMessage> = if (history.chatId == chatId) withComments(chatId, historyMessages) else emptyList()
+
+    /** Channels with a discussion group (read in openChat): TDLib sends a post's reply info only after the server counted it. */
+    private val discussionLinked = mutableStateMapOf<Long, Boolean>()
+    private var commentsCache: Triple<Long, List<KxMessage>, List<KxMessage>>? = null
+    private fun withComments(chatId: Long, list: List<KxMessage>): List<KxMessage> {
+        if (discussionLinked[chatId] != true) return list
+        commentsCache?.let { (id, src, out) -> if (id == chatId && src === list) return out }
+        val out = list.map { m -> if (!m.commentsOpen && m.views.isNotEmpty() && m.kind != KxMsgKind.Service) m.copy(commentsOpen = true) else m }
+        commentsCache = Triple(chatId, list, out)
+        return out
+    }
 
     override fun historyLoading(chatId: Long): Boolean = history.chatId != chatId || !history.loaded || history.loadingOlder
 
@@ -335,6 +346,8 @@ class TelegramKxStore(
         // Always asked (0 for private chats): a group opened from search or a link is not in the loaded lists.
         scope.launch { vm.chats.memberCount(chatId).takeIf { it > 0 }?.let { memberCounts[chatId] = it } }
         scope.launch { writeAccess[chatId] = vm.chats.writeAccess(chatId) }
+        if (items[chatId]?.kind == TelegramChatKind.Channel && chatId !in discussionLinked)
+            scope.launch { orNull { services.adminExtras.settings(chatId) }?.let { discussionLinked[chatId] = it.isChannel && it.linkedChatId != 0L } }
     }
 
     override fun closeChat(chatId: Long) {
@@ -796,6 +809,7 @@ class TelegramKxStore(
             albumId = albumId,
             views = viewCount?.let(KxFormat::compactCount).orEmpty(),
             comments = commentCount ?: 0,
+            commentsOpen = commentCount != null,
             buttons = buttons.map { row -> row.map { it.text } },
             canEdit = !deleted && (r?.canEdit ?: canEdit),
             // Until GetMessageProperties answers (a moment): no «Удалить у всех», and «только у меня» only
@@ -1299,6 +1313,7 @@ class TelegramKxStore(
             members = memberCounts[chatId] ?: orNull { vm.chats.memberCount(chatId) } ?: 0,
             owner = rights?.isOwner == true, canChangeInfo = rights?.canChangeInfo == true, canRestrict = rights?.canRestrict == true,
             canPromote = rights?.canPromote == true, canInvite = rights?.canInvite == true,
+            linkedChatId = settings?.linkedChatId ?: 0L, signMessages = settings?.signMessages == true,
         )
     }
     override fun setChatTitle(chatId: Long, title: String) = act { services.admin.setTitle(chatId, title.trim()) }
@@ -1315,6 +1330,16 @@ class TelegramKxStore(
         services.adminExtras.setStickerSet(sg, setId)
     }
     override fun setProtectedContent(chatId: Long, on: Boolean) = act { services.admin.setProtected(chatId, on) }
+    override suspend fun setChannelComments(chatId: Long, on: Boolean, groupTitle: String): String? = attempt {
+        val linked = services.adminExtras.settings(chatId)?.linkedChatId ?: 0L
+        if (!on) { if (linked != 0L) services.adminExtras.setDiscussionGroup(chatId, 0L) }
+        else if (linked == 0L) services.adminExtras.setDiscussionGroup(chatId, services.adminExtras.createDiscussionGroup(groupTitle.take(128)))
+        discussionLinked[chatId] = on
+    }
+    override fun setSignMessages(chatId: Long, on: Boolean) = act {
+        val sg = services.adminExtras.settings(chatId)?.supergroupId ?: return@act
+        services.adminExtras.setSignMessages(sg, on)
+    }
     override suspend fun members(chatId: Long): List<KxMember> {
         val known = paths.value
         return ask { services.admin.members(chatId) }.orEmpty().map { m ->

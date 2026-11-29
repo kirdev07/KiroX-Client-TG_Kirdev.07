@@ -273,6 +273,9 @@ interface KxStore {
     /** 0 clears the group sticker set. */
     fun setGroupStickerSet(chatId: Long, setId: Long) {}
     fun setProtectedContent(chatId: Long, on: Boolean) {}
+    /** Comments under a channel's posts: on links a new discussion group «[groupTitle]» (when none is linked), off unlinks it. null = done, else the error. */
+    suspend fun setChannelComments(chatId: Long, on: Boolean, groupTitle: String): String? = null
+    fun setSignMessages(chatId: Long, on: Boolean) {}
     suspend fun members(chatId: Long): List<KxMember> = emptyList()
     fun promote(chatId: Long, userId: Long) {}
     fun demote(chatId: Long, userId: Long) {}
